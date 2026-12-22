@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ meta.filename if meta else 'Документ' }}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="editor-body">
+{% if error %}
+  <main class="wrap">
+    <h1>Не удалось открыть документ</h1>
+    <p class="error">{{ error }}</p>
+    <p><a class="btn" href="/">← К списку файлов</a></p>
+  </main>
+{% else %}
+  {# Auto-submitting form_post into the OOS iframe. The token is posted, not put in the URL. #}
+  <form id="wopi-form" name="wopi-form" action="{{ src }}" method="post" target="wopi-frame">
+    <input type="hidden" name="access_token" value="{{ access_token }}">
+    <input type="hidden" name="access_token_ttl" value="{{ access_token_ttl }}">
+  </form>
+  <iframe id="wopi-frame" name="wopi-frame" title="Office Online" allow="clipboard-read; clipboard-write"></iframe>
+  <script src="/static/open.js" data-mode="{{ mode }}"></script>
+{% endif %}
+</body>
+</html>

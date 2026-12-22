@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.log
+*.tmp
+.env
+.env.local
+data/*.db
+data/*.db.locks

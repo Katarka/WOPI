@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WOPI Host — файлы</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="wrap">
+    <h1>WOPI Host</h1>
+    <p class="muted">Загрузите документ Office ({{ allowed|join(', ') }}) и откройте его в Office Online Server.</p>
+
+    <form class="upload" action="/upload" method="post" enctype="multipart/form-data">
+      <input type="file" name="file" accept=".docx,.xlsx,.pptx" required>
+      <button type="submit">Загрузить</button>
+    </form>
+
+    <table class="files">
+      <thead>
+        <tr><th>Имя</th><th>Тип</th><th>Размер</th><th>Изменён</th><th>Действия</th></tr>
+      </thead>
+      <tbody>
+      {% for f in files %}
+        <tr>
+          <td>{{ f.filename }}</td>
+          <td>{{ f.ext }}</td>
+          <td>{{ f.size }}</td>
+          <td>{{ f.last_modified_ms }}</td>
+          <td>
+            <a class="btn" href="/files/{{ f.file_id }}/open?mode=view">Просмотр</a>
+            <a class="btn" href="/files/{{ f.file_id }}/open?mode=edit">Редактировать</a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="muted">Пока нет файлов.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>
