@@ -12,3 +12,4 @@ data/*.db-wal
 data/*.db.locks-shm
 data/*.db.locks-wal
 data/files/
+wopi-m4.bundle
