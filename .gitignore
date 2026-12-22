@@ -6,3 +6,4 @@ __pycache__/
 .env.local
 data/*.db
 data/*.db.locks
+.venv/

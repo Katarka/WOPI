@@ -1,0 +1,55 @@
+# systemd unit for the WOPI host (FastAPI + uvicorn behind nginx)
+#
+# Install:
+#   sudo cp deploy/wopi-host.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now wopi-host
+#
+# Assumes:
+#   * code in /opt/wopi-host (with .env, templates/, static/, app/)
+#   * venv   in /opt/wopi-host/.venv
+#   * data   in /var/lib/wopi-host (owned by the wopi user)
+
+[Unit]
+Description=WOPI Host for Microsoft Office Online Server (FastAPI/uvicorn)
+Documentation=https://learn.microsoft.com/en-us/microsoft-365/cloud-storage-partner-program/rest/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=wopi
+Group=wopi
+WorkingDirectory=/opt/wopi-host
+EnvironmentFile=/opt/wopi-host/.env
+ExecStart=/opt/wopi-host/.venv/bin/uvicorn app.main:create_app \
+    --factory \
+    --host 127.0.0.1 --port 8000 \
+    --workers 1 \
+    --proxy-headers --forwarded-allow-ips="127.0.0.1" \
+    --no-server-header
+Restart=always
+RestartSec=3
+
+# --- Hardening -------------------------------------------------------------
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/wopi-host
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0027
+
+# NOTE on workers: keep --workers 1 unless you move the discovery cache and
+# SQLite access behind a shared mechanism; with one worker the process-local
+# caches stay consistent. SQLite itself is durable across restarts, so locks
+# and files survive service restarts either way.
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

@@ -93,8 +93,16 @@ class Settings:
 
     @property
     def proof_enforced(self) -> bool:
-        """Proof validation is on unless globally disabled AND the dev opt-out is allowed."""
-        return self.proof_keys_enabled
+        """Proof validation is on unless globally disabled.
+
+        Disabling is only honoured when the explicit dev escape hatch
+        (WOPI_ALLOW_DISABLE_PROOF=true) is also set — production keeps it
+        false, so proof validation can never be silently turned off.
+        """
+        if self.proof_keys_enabled:
+            return True
+        # proof_keys_enabled=false is a dev-only mode; require the opt-out flag.
+        return not self.allow_disable_proof
 
 
 def _origin_from_url(url: str) -> str:
