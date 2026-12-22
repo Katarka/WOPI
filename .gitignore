@@ -7,3 +7,8 @@ __pycache__/
 data/*.db
 data/*.db.locks
 .venv/
+data/*.db-shm
+data/*.db-wal
+data/*.db.locks-shm
+data/*.db.locks-wal
+data/files/
