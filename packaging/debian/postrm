@@ -1,0 +1,35 @@
+#!/bin/bash
+# wopi-host postrm: clean unit + debconf; NEVER delete user data (/var/lib/wopi-host)
+# unless the package was purged AND the admin confirms via WOPI_PURGE_DATA=1.
+set -u
+
+case "${1:-}" in
+    remove)
+        rm -f /etc/nginx/conf.d/wopi.conf 2>/dev/null || true
+        command -v nginx >/dev/null 2>&1 && nginx -s reload 2>/dev/null || true
+        ;;
+    purge)
+        rm -f /etc/nginx/conf.d/wopi.conf 2>/dev/null || true
+        command -v nginx >/dev/null 2>&1 && nginx -s reload 2>/dev/null || true
+        rm -rf /etc/wopi-host 2>/dev/null || true
+        if [ "${WOPI_PURGE_DATA:-0}" = "1" ]; then
+            rm -rf /var/lib/wopi-host
+            echo "[wopi-host] data directory removed (WOPI_PURGE_DATA=1)"
+        else
+            echo "[wopi-host] kept /var/lib/wopi-host (documents/db). Remove manually if desired."
+        fi
+        deluser --system wopi >/dev/null 2>&1 || true
+        delgroup --system wopi >/dev/null 2>&1 || true
+        ;;
+    failed-upgrade)
+        ;;
+esac
+
+if command -v debconf-remove >/dev/null 2>&1 && [ "${1:-}" = "purge" ]; then
+    debconf-remove remove wopi-host >/dev/null 2>&1 || true
+fi
+
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload 2>/dev/null || true
+fi
+exit 0

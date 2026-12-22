@@ -1,0 +1,6 @@
+wopi-host (1.0.0) stable; urgency=medium
+
+  * WOPI host for Microsoft Office Online Server 2019.
+  * Debian package with interactive postinst: OOS address, TLS cert, nginx.
+
+ -- WOPI Host Maintainers <admin@example.local>  Wed, 23 Dec 2026 12:00:00 +0000

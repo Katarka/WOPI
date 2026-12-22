@@ -69,6 +69,11 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     app.include_router(wopi.router)
     app.include_router(ui.router)
 
+    @app.get("/healthz", include_in_schema=False)
+    def healthz():
+        """Lightweight readiness probe used by the package postinst and ops."""
+        return {"status": "ok", "version": app.version}
+
     if settings.static_dir:
         import os
 

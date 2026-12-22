@@ -1,0 +1,109 @@
+#!/bin/bash
+# wopi-host postinst: create user/dirs, ask for the WOPI host FQDN and the
+# Office Online Server address (debconf), generate .env / TLS / nginx via
+# configure-wopi-host, then start the systemd service.
+set -u
+
+APP_DIR=/opt/wopi-host
+DATA_DIR=/var/lib/wopi-host
+TLS_DIR=/etc/wopi-host/tls
+
+if [ "$(id -u)" != "0" ]; then
+    echo "wopi-host postinst must run as root" >&2
+    exit 1
+fi
+
+case "${1:-configure}" in
+    configure|abort-upgrade|abort-remove|abort-purge) ;;
+    *) exit 0 ;;
+esac
+
+# --- service user -----------------------------------------------------------
+if ! getent passwd wopi >/dev/null 2>&1; then
+    adduser --system --group --home "$APP_DIR" --no-create-home \
+        --shell /usr/sbin/nologin wopi >/dev/null 2>&1 || \
+        useradd --system --gid wopi --home-dir "$APP_DIR" --shell /usr/sbin/nologin wopi
+fi
+
+mkdir -p "$DATA_DIR/files" "$TLS_DIR"
+chown -R wopi:wopi "$DATA_DIR"
+chmod 750 "$DATA_DIR" "$TLS_DIR"
+chmod 755 "$APP_DIR"
+
+# --- debconf questions (interactive terminal or frontend provided by dpkg) --
+HOST_FQDN=""
+OOS_URL=""
+UI_LANG="ru-RU"
+CERT_MODE="auto"
+
+if command -v debconf >/dev/null 2>&1; then
+    db_input medium wopi-host/host-fqdn || true
+    db_input medium wopi-host/oos-url  || true
+    db_input low     wopi-host/ui-lang || true
+    db_input low     wopi-host/cert-mode || true
+    if ! db_go; then
+        # Non-interactive frontend without preseeded answers: fall back to
+        # existing config or defaults instead of failing the install.
+        echo "[wopi-host] debconf 'go' failed (non-interactive?); using existing/defaults" >&2
+    fi
+    HOST_FQDN=$(db_get wopi-host/host-fqdn || true)
+    OOS_URL=$(db_get wopi-host/oos-url || true)
+    UI_LANG=$(db_get wopi-host/ui-lang || true)
+    CERT_MODE=$(db_get wopi-host/cert-mode || true)
+fi
+
+# Re-installation: if the operator skipped/emptied answers but a working
+# config exists, keep it.
+if [ -f "$APP_DIR/.env" ]; then
+    [ -n "$HOST_FQDN" ] || HOST_FQDN=$(sed -n 's/^WOPI_HOST_BASE_URL=https\?:\/\///p' "$APP_DIR/.env" | head -1)
+    [ -n "$OOS_URL" ]   || OOS_URL=$(sed -n 's/^OOS_DISCOVERY_URL=//p' "$APP_DIR/.env" | head -1)
+fi
+: "${HOST_FQDN:=wopi.example.local}"
+: "${OOS_URL:=https://oos.example.local}"
+: "${UI_LANG:=ru-RU}"
+: "${CERT_MODE:=auto}"
+CERT_MODE="${CERT_MODE%% *}"   # debconf select value is "auto"/"existing"
+
+echo "[wopi-host] configuring: host=$HOST_FQDN oos=$OOS_URL lang=$UI_LANG cert=$CERT_MODE"
+
+if ! /usr/sbin/configure-wopi-host \
+        --host-fqdn "$HOST_FQDN" \
+        --oos-url "$OOS_URL" \
+        --ui-lang "$UI_LANG" \
+        --cert-mode "$CERT_MODE"; then
+    echo "[wopi-host] WARNING: configure-wopi-host reported problems; service may need manual tuning." >&2
+fi
+
+# --- systemd ------------------------------------------------------------------
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+    systemctl enable wopi-host >/dev/null 2>&1 || true
+    if systemctl restart wopi-host; then
+        echo "[wopi-host] service started: https://$HOST_FQDN/"
+    else
+        echo "[wopi-host] WARNING: 'systemctl restart wopi-host' failed. Check: journalctl -u wopi-host" >&2
+    fi
+else
+    echo "[wopi-host] systemd not available (container/chroot?) — start manually with:"
+    echo "            cd $APP_DIR && set -a && . ./.env && set +a && python3 -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000"
+fi
+
+# --- friendly summary ----------------------------------------------------------
+cat <<SUMMARY
+
+============================================================
+ wopi-host installed.
+   UI (upload/open documents): https://${HOST_FQDN}/
+   WOPI REST base:             https://${HOST_FQDN}/wopi/files/{file_id}
+   Config file:                ${APP_DIR}/.env  (re-run: configure-wopi-host)
+   OOS discovery feed:         ${OOS_URL}/hosting/discovery
+   Internal CA certificate:    ${TLS_DIR}/internal-ca.crt
+     -> import into 'Trusted Root Certification Authorities' on every
+        OOS farm server (certlm.msc), otherwise proof/TLS will fail.
+   Smoke test after install:   systemctl status wopi-host
+                               curl -sk https://${HOST_FQDN}/healthz
+ Logs: journalctl -u wopi-host -f
+============================================================
+SUMMARY
+
+exit 0

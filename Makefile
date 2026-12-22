@@ -71,6 +71,21 @@ service-status:
 logs: ## Tail structured application logs from journald
 	sudo journalctl -u $(SERVICE_NAME) -f
 
+DEB_VERSION ?= 1.0.0
+
+.PHONY: deb deb-clean
+
+deb: ## Build the Debian package (.deb) with an interactive installer
+	rm -rf dist
+	bash packaging/build-deb.sh $(DEB_VERSION)
+	@echo "Package built: $$(ls dist/*.deb)"
+
+deb-install: deb ## Build and install the .deb locally (needs root/sudo)
+	sudo dpkg -i dist/wopi-host-$(DEB_VERSION).deb || sudo apt-get -f install -y
+
+deb-clean:
+	rm -rf dist
+
 clean:
 	rm -rf .pytest_cache $(VENV)
 	find . -name '__pycache__' -type d -prune -exec rm -rf {} +

@@ -1,0 +1,15 @@
+#!/usr/bin/make -f
+# Build the wopi-host .deb. Pure Python app -> installed with install(1),
+# runtime dependencies come from Debian's own python3-* packages (no pip).
+
+%:
+	dh $@
+
+override_dh_auto_test:
+	# Upstream tests run via `make test` (needs pytest dev extra); skipped
+	# in the package build to keep Build-Depends minimal.
+	true
+
+override_dh_clean:
+	dh_clean
+	find $(CURDIR) \( -name '__pycache__' -o -name '*.pyc' \) -prune -exec rm -rf {} + 2>/dev/null || true

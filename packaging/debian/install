@@ -1,0 +1,9 @@
+app /opt/wopi-host/
+templates /opt/wopi-host/
+static /opt/wopi-host/
+scripts /opt/wopi-host/
+requirements.txt /opt/wopi-host/
+.env.example /opt/wopi-host/
+deploy/wopi-host.service /lib/systemd/system/
+deploy/nginx-wopi.conf.template /usr/share/wopi-host/
+packaging/scripts/configure-wopi-host /usr/sbin/

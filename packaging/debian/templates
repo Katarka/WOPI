@@ -1,0 +1,38 @@
+Template: wopi-host/host-fqdn
+Type: string
+Default: wopi.example.local
+Description: Public HTTPS address (FQDN) of this WOPI host
+ This is the address that BOTH web browsers and the Office Online Server
+ farm will use to reach this host (WOPI_HOST_BASE_URL=https://<fqdn>).
+ The TLS certificate generated during installation will contain this name.
+ It must resolve (DNS or hosts file) from the OOS servers.
+
+Template: wopi-host/oos-url
+Type: string
+Default: https://oos.example.local
+Description: Address of Microsoft Office Online Server 2019
+ Base URL of your Office Online Server (OOS/WAC) deployment, e.g.
+ https://oos.corp.local — the host fetches frame URLs and proof keys from
+ https://<this>/hosting/discovery at runtime. You may also paste the full
+ discovery URL. NEVER hardcode OOS frame URLs elsewhere; they come from
+ this discovery feed.
+
+Template: wopi-host/ui-lang
+Type: select
+Choices: ru-RU, en-US, de-DE, fr-FR, es-ES, it-IT, pt-BR, ja-JP, zh-CN
+Default: ru-RU
+Description: Office Web Apps UI language (LLCC)
+ Locale substituted into urlsrc placeholders (<ui=UI_LLCC&>, <rs=DC_LLCC&>)
+ of the OOS discovery document.
+
+Template: wopi-host/cert-mode
+Type: select
+Choices: auto - generate internal self-signed CA and certificate, existing - I will provide my own certificate files
+Default: auto
+Description: TLS certificate strategy for nginx
+ OOS requires HTTPS with a certificate trusted by every OOS farm server.
+ "auto" creates an internal CA under /etc/wopi-host/tls (you must import
+ internal-ca.crt into "Trusted Root Certification Authorities" on each
+ OOS server). Choose "existing" if you already have a certificate from
+ your corporate/public CA and can place fullchain.pem + privkey.pem in
+ /etc/wopi-host/tls (or set WOPI_TLS_CERT / WOPI_TLS_KEY).
